@@ -60,10 +60,13 @@ func ValidateKprobeSpec(bspec *btf.Spec, call string, kspec *v1alpha1.KProbeSpec
 
 	// check if this function name is part of a kernel module
 	if kmod, err := ks.GetKmod(call); err == nil {
-		// get the spec from the kernel module and continue the validation with that
-		kmodSpec, err := btf.LoadKernelModuleSpec(kmod)
+		kmodSpec, err := LoadKernelModuleSpecSafe(kmod)
 		if err != nil {
-			return fmt.Errorf("validateKprobeSpec: btf.LoadKernelModuleSpec: %w", err)
+			logger.GetLogger().Warn("Skipping BTF validation: module BTF unavailable",
+				"module", kmod, "call", call, "error", err)
+			return &ValidationWarnError{
+				e: fmt.Errorf("function %q is in module %q but module BTF unavailable: %w", call, kmod, err),
+			}
 		}
 		bspec = kmodSpec
 	}

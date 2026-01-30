@@ -103,6 +103,33 @@ func GetCachedBTFFile() string {
 	return btfFile
 }
 
+// LoadKernelModuleSpecSafe loads BTF information for a kernel module with size validation.
+// Files ≤ 25 bytes (24-byte header + 1-byte null terminator) are considered empty and skipped.
+func LoadKernelModuleSpecSafe(module string) (*btf.Spec, error) {
+	btfPath := fmt.Sprintf("/sys/kernel/btf/%s", module)
+
+	fileInfo, err := os.Stat(btfPath)
+	if err != nil {
+		return nil, fmt.Errorf("module BTF file not accessible: %w", err)
+	}
+
+	const minValidBTFSize = 25
+	if fileInfo.Size() <= minValidBTFSize {
+		logger.GetLogger().Debug("Skipping module BTF: file too small (empty BTF)",
+			"module", module, "size", fileInfo.Size())
+		return nil, fmt.Errorf("module BTF file too small (%d bytes): empty BTF data", fileInfo.Size())
+	}
+
+	spec, err := btf.LoadKernelModuleSpec(module)
+	if err != nil {
+		logger.GetLogger().Debug("Failed to load module BTF",
+			"module", module)
+		return nil, fmt.Errorf("failed to parse module BTF: %w", err)
+	}
+
+	return spec, nil
+}
+
 func FindBTFStruct(name string) (*btf.Struct, error) {
 	var ty *btf.Struct
 
